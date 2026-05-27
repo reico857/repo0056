@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  FINANCE
+  ADMIN
+}
+
+enum ChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  role      Role     @default(EMPLOYEE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee Employee?
+
+  @@map("users")
+}
+
+model Employee {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  name            String
+  employeeNumber  String   @unique
+  department      String
+  position        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sensitiveProfile SensitiveProfile?
+  changeRequests   ChangeRequest[]
+
+  @@map("employees")
+}
+
+model SensitiveProfile {
+  id                 String   @id @default(uuid())
+  employeeId         String   @unique
+  bankCardNumber     String
+  bankName           String
+  idCardNumber       String?
+  phoneNumber        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@map("sensitive_profiles")
+}
+
+model ChangeRequest {
+  id                  String       @id @default(uuid())
+  employeeId          String
+  fieldName           String
+  oldValue            String?
+  newValue            String?
+  status              ChangeStatus @default(PENDING)
+  rejectionReason     String?
+  requesterId         String
+  reviewerId          String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  reviewedAt          DateTime?
+
+  employee       Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  approvalLogs   ApprovalLog[]
+
+  @@map("change_requests")
+}
+
+model ApprovalLog {
+  id              String       @id @default(uuid())
+  requestId       String
+  reviewerId      String
+  action          ChangeStatus
+  reason          String?
+  createdAt       DateTime     @default(now())
+
+  request ChangeRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@map("approval_logs")
+}
+
+model AuditLog {
+  id              String   @id @default(uuid())
+  userId          String
+  action          String
+  resourceType    String
+  resourceId      String?
+  details         String?
+  createdAt       DateTime @default(now())
+
+  @@map("audit_logs")
+}
